@@ -240,12 +240,31 @@ def _task_view(t: dict) -> dict:
     return view
 
 
-def _project_view(p: dict) -> dict:
-    return {
-        "id": p["id"], "name": p["name"], "status": p.get("status", "active"),
-        "columns": [{"id": c["id"], "title": c["title"], "tasks": [_task_view(t) for t in c["tasks"]]}
-                    for c in p["columns"]],
-    }
+def _brief_task_view(t: dict) -> dict:
+    view = {"id": t["id"], "content": t["content"]}
+    if t.get("checklist"):
+        view["checklist"] = f"{sum(1 for i in t['checklist'] if i['completed'])}/{len(t['checklist'])} done"
+    return view
+
+
+def _is_done_column(c: dict) -> bool:
+    return str(c.get("id", "")).casefold() == "done" or str(c.get("title", "")).casefold() == "done"
+
+
+def _project_view(p: dict, column: dict = None) -> dict:
+    """
+    The project for the model. Without ``column``: every column, the Done one with titles only
+    (finished tasks are most of a long project). With ``column``: that column, every detail.
+    """
+    columns = []
+    for c in ([column] if column is not None else p["columns"]):
+        brief = column is None and _is_done_column(c)
+        entry = {"id": c["id"], "title": c["title"],
+                 "tasks": [(_brief_task_view if brief else _task_view)(t) for t in c["tasks"]]}
+        if brief and c["tasks"]:
+            entry["note"] = f"Titles only: call get_project with column='{c['title']}' for the details."
+        columns.append(entry)
+    return {"id": p["id"], "name": p["name"], "status": p.get("status", "active"), "columns": columns}
 
 
 # --- Tools --------------------------------------------------------------------------------------
@@ -358,17 +377,21 @@ def list_projects(**kwargs) -> dict:
 @tool
 def get_project(**kwargs) -> dict:
     """
-    Shows one Project Hub project with all its columns and tasks (task ids, titles, descriptions,
-    checklists). Use it to get the task_id other tools need.
+    Shows one Project Hub project with its columns and tasks (task ids, titles, descriptions,
+    checklists). Use it to get the task_id other tools need. The Done column lists titles only;
+    pass column='Done' (or any column) to see one column with every detail.
 
     Args:
         project (string): Project name (case-insensitive) or id, e.g. 'Website'.
+        column (string): Optional column title or id: show only that column, in full.
 
     Returns:
         project: columns in order, each with its tasks; checklist items as '[x] index. text'.
     """
     try:
-        return {"status": "SUCCESS", "project": _project_view(_find_project(_get_projects(), kwargs.get("project")))}
+        project = _find_project(_get_projects(), kwargs.get("project"))
+        column = _find_column(project, kwargs["column"]) if kwargs.get("column") else None
+        return {"status": "SUCCESS", "project": _project_view(project, column)}
     except _Lookup as e:
         return {"status": "FAILED", "error": str(e)}
     except Exception as e:

@@ -50,7 +50,7 @@ tasks, checklists, columns and project status.
 |---|---|
 | `project_hub_login` | Logs in with a device code: the first call returns a URL and a code to open in the browser, the second call finishes. Pass `url=` the first time to say where your hub runs. |
 | `list_projects` | Lists projects with their status and the number of tasks per column. |
-| `get_project` | Shows one project's columns, tasks and checklists. |
+| `get_project` | Shows one project's columns, tasks and checklists (Done as titles only; `column` shows one column in full). |
 | `create_project` | Creates a project with the default columns. |
 | `add_task` | Adds a task (title, description, icon, color, checklist) to a column. |
 | `update_task` | Changes a task's title, description, notes, icon or color, or adds checklist items. |
